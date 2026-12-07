@@ -87,10 +87,10 @@ fn open_main_window(
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            size(px(520.), px(730.)),
+            size(px(520.), px(740.)),
             cx,
         ))),
-        window_min_size: Some(size(px(520.), px(570.))),
+        window_min_size: Some(size(px(520.), px(580.))),
         titlebar: Some(TitlebarOptions {
             title: Some("Tomodoro".into()),
             ..Default::default()
