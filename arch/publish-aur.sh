@@ -20,9 +20,9 @@ if [[ -f "$repo/.SRCINFO" ]]; then
     exit 0
   fi
 fi
-files=(PKGBUILD .SRCINFO com.tomodoro.desktop.desktop com.tomodoro.desktop.svg)
+files=(PKGBUILD .SRCINFO LICENSE com.tomodoro.desktop.desktop com.tomodoro.desktop.svg)
 for file in "${files[@]}"; do
-  cp -- "$package_dir/$file" "$repo/$file"
+  cp -L -- "$package_dir/$file" "$repo/$file"
 done
 git -C "$repo" add -- "${files[@]}"
 if git -C "$repo" diff --cached --quiet; then

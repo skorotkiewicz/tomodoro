@@ -16,7 +16,7 @@ For other systems, download the file for your platform from [GitHub Releases](ht
 
 - **Linux:** Extract the `.tar.gz` and run `tomodoro` (x86-64 or ARM64).
 - **macOS:** Extract the `.zip` and open `Tomodoro.app` (Apple Silicon or Intel).
-- **Windows:** Open `tomodoro-windows-x86_64.exe`.
+- **Windows:** Extract the x86-64 `.zip` and open `tomodoro.exe`. If the release provides a standalone `.exe`, open it directly.
 
 ## Get started
 
@@ -29,3 +29,7 @@ Use **Settings…** to change timer lengths, auto-start, the theme, or the chime
 Minimizing Tomodoro keeps the timer running. Reopen it from the Dock on macOS or the taskbar on Windows. On Linux, click the tray icon to hide or reopen the window. Closing the window quits the app.
 
 For source builds and platform details, see [README-dev.md](README-dev.md). Inspired by the [original Tomodoro web app](https://github.com/lazy-guy/tomodoro).
+
+## License
+
+[MIT](LICENSE).

@@ -34,7 +34,7 @@ jobs:
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
             artifact: tomodoro-windows-x86_64
-            extension: exe
+            extension: zip
 
     defaults:
       run:
@@ -69,22 +69,25 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist
-          tar -czf "dist/$ARTIFACT.tar.gz" -C "target/$TARGET/release" tomodoro
+          tar -czf "dist/$ARTIFACT.tar.gz" LICENSE -C "target/$TARGET/release" tomodoro
 
       - name: Package macOS app bundle
         if: runner.os == 'macOS'
         run: |
           bundle="dist/Tomodoro.app"
-          mkdir -p "$bundle/Contents/MacOS"
+          mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+          cp LICENSE "$bundle/Contents/Resources/LICENSE"
           cp assets/macos/Info.plist "$bundle/Contents/Info.plist"
           cp "target/$TARGET/release/tomodoro" "$bundle/Contents/MacOS/tomodoro"
           ditto -c -k --sequesterRsrc --keepParent "$bundle" "dist/$ARTIFACT.zip"
 
       - name: Package Windows binary
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          mkdir -p dist
-          cp "target/$TARGET/release/tomodoro.exe" "dist/$ARTIFACT.exe"
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Compress-Archive -LiteralPath @("target/$env:TARGET/release/tomodoro.exe", "LICENSE") `
+            -DestinationPath "dist/$env:ARTIFACT.zip"
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

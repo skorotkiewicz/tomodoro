@@ -48,7 +48,7 @@ On macOS and Windows, minimize Tomodoro to keep the timer running, then reopen t
 
 ## Releases
 
-The [Build workflow](.github/workflows/build.yml) runs only when a `v*` tag (such as `v0.1.0`) is pushed to GitHub. Once all five builds pass, it publishes a GitHub Release with generated notes and the Linux x86-64 and ARM64 archives, Apple Silicon and Intel macOS bundles, and Windows x86-64 executable. The builds are also available as workflow artifacts and are not signed for distribution.
+The [Build workflow](.github/workflows/build.yml) runs only when a `v*` tag (such as `v0.1.0`) is pushed to GitHub. Once all five builds pass, it publishes a GitHub Release with generated notes and the Linux x86-64 and ARM64 archives, Apple Silicon and Intel macOS bundles, and a Windows x86-64 archive. Each download includes the MIT license. The builds are also available as workflow artifacts and are not signed for distribution.
 
 ### Arch Linux (AUR)
 
@@ -56,7 +56,7 @@ The [Build workflow](.github/workflows/build.yml) runs only when a `v*` tag (suc
 
 To enable automatic publishing, register an AUR SSH key with an owner or co-maintainer of `tomodoro-bin` and set `AUR_SSH_PRIVATE_KEY`, `AUR_USERNAME`, and `AUR_EMAIL` in the repository’s Actions secrets. If they’re missing, the GitHub Release still publishes and the AUR push is skipped. Use a key dedicated to the workflow; do not share a personal private key.
 
-To test the recipe locally on Arch, copy `arch/` to a temporary directory, enter it, and run `makepkg -s`. The repository does not yet declare a license for the desktop app; the package metadata records it as unknown.
+To test the recipe locally on Arch, copy `arch/` to a temporary directory with `cp -RL` (to include the linked `LICENSE`), enter it, and run `makepkg -s`.
 
 ## Checks
 
