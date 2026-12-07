@@ -48,6 +48,10 @@ Start the app normally with `cargo run --locked`; no separate tray command is ne
 - **macOS:** `tray-icon` adds a menu bar item. Click it and choose **Show Tomodoro** or **Quit Tomodoro**.
 - **Windows:** `tray-icon` adds a notification-area icon. Left-click to show Tomodoro or right-click for the menu. If it isn’t visible, check the taskbar’s hidden icons. The icon is from the [original Tomodoro app](assets/LICENSE-tomodoro.md).
 
+## CI builds
+
+The [Build workflow](.github/workflows/build.yml) builds release binaries on pull requests, pushes to `main`, and `v*` tags. It can also be started manually from the **Actions** tab. Download the Linux x86-64 or ARM64 binary, macOS Apple Silicon or Intel `.app` bundle, or Windows x86-64 `.exe` from the workflow run’s **Artifacts**. These builds are not signed for distribution or published as GitHub Releases.
+
 ## Checks
 
 ```sh
