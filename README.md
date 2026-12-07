@@ -1,6 +1,6 @@
 # Tomodoro
 
-Tomodoro is a native Rust desktop Pomodoro timer built with [GPUI Kit](https://gpui-kit.com/). It adapts the circular timer, phase colors, and task-based statistics from [the original Tomodoro web app](https://github.com/lazy-guy/tomodoro) in `resources/`. It does not need a browser, a network connection, or the reference files to run.
+Tomodoro is a native Rust desktop Pomodoro timer built with [GPUI Kit](https://gpui-kit.com/). It adapts the circular timer, phase colors, and task-based statistics from [the original Tomodoro web app](https://github.com/lazy-guy/tomodoro). It runs locally without a browser or an internet connection.
 
 ## Run
 
