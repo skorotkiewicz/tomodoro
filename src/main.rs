@@ -7,6 +7,7 @@ mod palette;
 mod preferences_dialog;
 mod task_dialog;
 mod timer;
+mod timer_session;
 mod timer_view;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod tray;
@@ -14,10 +15,12 @@ mod white_noise;
 mod workspace;
 
 use gpui_kit::{
-    AppContext as _, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext as _, Bounds, Entity, QuitMode, TitlebarOptions, WindowBounds,
+    WindowOptions, px, size,
 };
 
 use crate::{
+    timer_session::TimerSession,
     timer_view::TimerView,
     workspace::{Workspace, workspace_path},
 };
@@ -47,32 +50,22 @@ fn main() {
 
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
-        .with_quit_mode(QuitMode::LastWindowClosed)
+        .with_quit_mode(if cfg!(target_os = "linux") {
+            QuitMode::Explicit
+        } else {
+            QuitMode::LastWindowClosed
+        })
         .run(move |cx| {
             gpui_kit::init(cx);
             timer_view::bind_keys(cx);
             palette::apply(workspace.preferences().light_theme(), cx);
 
-            // Native window bounds use platform pixels, not the content's rem scale.
-            let options = WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(720.), px(690.)),
-                    cx,
-                ))),
-                window_min_size: Some(size(px(520.), px(570.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Tomodoro".into()),
-                    ..Default::default()
-                }),
-                app_id: Some(APP_ID.to_owned()),
-                ..Default::default()
-            };
-            match gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| TimerView::new(workspace, path, notice, window, cx))
-            }) {
-                Ok((_window, _)) => {
-                    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+            let session = cx.new(|_| TimerSession::new(workspace, path, notice));
+            match open_main_window(&session, cx) {
+                Ok(_window) => {
+                    #[cfg(target_os = "linux")]
+                    tray::register(_window, session, cx);
+                    #[cfg(any(target_os = "macos", target_os = "windows"))]
                     tray::register(_window, cx);
                     cx.activate(true);
                 }
@@ -82,4 +75,35 @@ fn main() {
                 }
             }
         });
+}
+
+fn open_main_window(
+    session: &Entity<TimerSession>,
+    cx: &mut App,
+) -> gpui_kit::Result<AnyWindowHandle> {
+    // Native window bounds use platform pixels, not the content's rem scale.
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(720.), px(690.)),
+            cx,
+        ))),
+        window_min_size: Some(size(px(520.), px(570.))),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Tomodoro".into()),
+            ..Default::default()
+        }),
+        app_id: Some(APP_ID.to_owned()),
+        ..Default::default()
+    };
+    let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        // Unlike the tray toggle, the window's Close button still quits.
+        #[cfg(target_os = "linux")]
+        window.on_window_should_close(cx, |_, cx| {
+            cx.quit();
+            true
+        });
+        cx.new(|cx| TimerView::new(session.clone(), window, cx))
+    })?;
+    Ok(window)
 }

@@ -24,9 +24,9 @@ On the **Timer** tab, turn on **White noise** below the task picker, set the **V
 
 ## System tray
 
-Start the app normally with `cargo run --locked`; no separate tray command is needed. **Show Tomodoro** brings the existing window forward without resetting the timer. **Quit Tomodoro** or closing the window exits the app.
+Start the app normally with `cargo run --locked`; no separate tray command is needed. **Quit Tomodoro** or closing the window with its Close button exits the app.
 
-- **Linux:** `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Click the icon to show Tomodoro or open its menu. Wayland compositors may restrict requests to bring a window forward.
+- **Linux:** `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Left-click the icon or choose **Show / Hide Tomodoro** from its menu to toggle the window. The countdown continues when the window is hidden, as does white noise during focus if enabled.
 - **macOS:** `tray-icon` adds a menu bar item. Click it and choose **Show Tomodoro** or **Quit Tomodoro**.
 - **Windows:** `tray-icon` adds a notification-area icon. Left-click to show Tomodoro or right-click for the menu. If it isn’t visible, check the taskbar’s hidden icons. The icon is from the [original Tomodoro app](assets/LICENSE-tomodoro.md).
 

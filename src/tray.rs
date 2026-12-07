@@ -1,11 +1,19 @@
 #[cfg(target_os = "linux")]
 use async_channel::Sender;
+#[cfg(target_os = "linux")]
+use gpui_kit::Entity;
 use gpui_kit::{AnyWindowHandle, App, AsyncApp};
 #[cfg(target_os = "linux")]
 use ksni::{MenuItem, TrayMethods as _, menu::StandardItem};
 
+#[cfg(target_os = "linux")]
+use crate::{open_main_window, timer_session::TimerSession};
+
 #[derive(Clone, Copy)]
 pub(crate) enum Command {
+    #[cfg(target_os = "linux")]
+    Toggle,
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     Show,
     Quit,
 }
@@ -13,6 +21,9 @@ pub(crate) enum Command {
 impl Command {
     pub(crate) fn label(self) -> &'static str {
         match self {
+            #[cfg(target_os = "linux")]
+            Self::Toggle => "Show / Hide Tomodoro",
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             Self::Show => "Show Tomodoro",
             Self::Quit => "Quit Tomodoro",
         }
@@ -39,11 +50,11 @@ impl ksni::Tray for TomodoroTray {
     }
 
     fn activate(&mut self, _: i32, _: i32) {
-        let _ = self.commands.try_send(Command::Show);
+        let _ = self.commands.try_send(Command::Toggle);
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        [Command::Show, Command::Quit]
+        [Command::Toggle, Command::Quit]
             .into_iter()
             .map(|command| {
                 StandardItem {
@@ -60,7 +71,11 @@ impl ksni::Tray for TomodoroTray {
 }
 
 /// Registers the platform tray without making the window depend on it.
-pub(crate) fn register(window: AnyWindowHandle, cx: &App) {
+pub(crate) fn register(
+    window: AnyWindowHandle,
+    #[cfg(target_os = "linux")] session: Entity<TimerSession>,
+    cx: &App,
+) {
     cx.spawn(async move |cx: &mut AsyncApp| {
         let (commands, requests) = async_channel::unbounded();
         #[cfg(target_os = "linux")]
@@ -77,9 +92,26 @@ pub(crate) fn register(window: AnyWindowHandle, cx: &App) {
             return;
         }
 
+        #[cfg(target_os = "linux")]
+        let mut window = Some(window);
         let mut quit = false;
         while let Ok(command) = requests.recv().await {
             match command {
+                #[cfg(target_os = "linux")]
+                Command::Toggle => cx.update(|cx| {
+                    if let Some(handle) = window.take()
+                        && handle
+                            .update(cx, |_, window, _| window.remove_window())
+                            .is_ok()
+                    {
+                        return;
+                    }
+                    match open_main_window(&session, cx) {
+                        Ok(handle) => window = Some(handle),
+                        Err(error) => eprintln!("Couldn't reopen Tomodoro: {error}"),
+                    }
+                }),
+                #[cfg(any(target_os = "macos", target_os = "windows"))]
                 Command::Show => {
                     let shown = cx.update(|cx| {
                         #[cfg(target_os = "macos")]
