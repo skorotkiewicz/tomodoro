@@ -114,3 +114,64 @@ jobs:
         run: |
           gh release create --verify-tag --generate-notes --title "Tomodoro $RELEASE_TAG" \
             -- "$RELEASE_TAG" release-assets/*
+
+  aur-publish:
+    name: Publish to AUR
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+
+    steps:
+      - name: Install packaging tools
+        run: pacman -Syu --noconfirm --needed git openssh pacman-contrib
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: tomodoro-linux-*
+          path: aur-sources
+          merge-multiple: true
+
+      - name: Update PKGBUILD and .SRCINFO
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::AUR publication requires a vMAJOR.MINOR.PATCH tag."
+            exit 1
+          fi
+          version=${RELEASE_TAG#v}
+          sed -i -e "s/^pkgver=.*/pkgver=$version/" -e 's/^pkgrel=.*/pkgrel=1/' arch/PKGBUILD
+          install -m644 aur-sources/tomodoro-linux-x86_64.tar.gz "arch/tomodoro-bin-$version-x86_64.tar.gz"
+          install -m644 aur-sources/tomodoro-linux-arm64.tar.gz "arch/tomodoro-bin-$version-aarch64.tar.gz"
+          useradd --create-home builder
+          chown -R builder:builder arch
+          cd arch
+          runuser -u builder -- updpkgsums
+          runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+
+      - name: Push packaging files to AUR
+        shell: bash
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          GIT_AUTHOR_NAME: ${{ secrets.AUR_USERNAME }}
+          GIT_AUTHOR_EMAIL: ${{ secrets.AUR_EMAIL }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [[ -z "$AUR_SSH_PRIVATE_KEY" || -z "$GIT_AUTHOR_NAME" || -z "$GIT_AUTHOR_EMAIL" ]]; then
+            echo "::warning::Set AUR_SSH_PRIVATE_KEY, AUR_USERNAME, and AUR_EMAIL to enable AUR publishing."
+            exit 0
+          fi
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          (umask 077; printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$ssh_dir/key")
+          unset AUR_SSH_PRIVATE_KEY
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o UserKnownHostsFile=$PWD/arch/aur-known-hosts -i $ssh_dir/key"
+          bash arch/publish-aur.sh "$RELEASE_TAG"

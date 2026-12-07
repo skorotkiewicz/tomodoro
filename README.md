@@ -6,7 +6,13 @@ A simple Pomodoro timer for Linux, macOS, and Windows. Pick a task, focus for 25
 
 ## Get Tomodoro
 
-Download the file for your platform from [GitHub Releases](https://github.com/skorotkiewicz/tomodoro/releases):
+On Arch Linux, install [`tomodoro-bin`](https://aur.archlinux.org/packages/tomodoro-bin) with your AUR helper, for example:
+
+```sh
+yay -S tomodoro-bin
+```
+
+For other systems, download the file for your platform from [GitHub Releases](https://github.com/skorotkiewicz/tomodoro/releases):
 
 - **Linux:** Extract the `.tar.gz` and run `tomodoro` (x86-64 or ARM64).
 - **macOS:** Extract the `.zip` and open `Tomodoro.app` (Apple Silicon or Intel).
