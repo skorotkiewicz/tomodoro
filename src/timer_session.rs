@@ -6,17 +6,17 @@ use std::{
 use gpui_kit::{AppContext as _, Context, EventEmitter, Task};
 
 use crate::{
+    focus_noise::FocusNoise,
     palette,
     timer::{Completion, Phase, Playback, Timer},
-    white_noise::WhiteNoise,
     workspace::{Preferences, Workspace},
 };
 
-/// The active white-noise output, if any.
+/// The active focus-noise output, if any.
 pub(crate) enum NoisePlayback {
     Silent,
     Starting { _task: Task<()> },
-    Playing(WhiteNoise),
+    Playing(FocusNoise),
     Unavailable,
 }
 
@@ -186,7 +186,7 @@ impl TimerSession {
         match &self.noise {
             NoisePlayback::Silent => {
                 // Opening a device can block. Owning the task lets a pause or skip cancel it.
-                let stream = cx.background_spawn(async move { WhiteNoise::start(volume) });
+                let stream = cx.background_spawn(async move { FocusNoise::start(volume) });
                 let task = cx.spawn(async move |view, cx| {
                     let result = stream.await;
                     let _ = view.update(cx, |this, cx| {
@@ -199,7 +199,7 @@ impl TimerSession {
                                 None => NoisePlayback::Silent,
                             },
                             Err(error) => {
-                                eprintln!("Couldn't play white noise: {error}");
+                                eprintln!("Couldn't play focus noise: {error}");
                                 NoisePlayback::Unavailable
                             }
                         };

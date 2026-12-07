@@ -3,6 +3,7 @@
 
 mod audio_output;
 mod completion_notice;
+mod focus_noise;
 mod palette;
 mod preferences_dialog;
 mod task_dialog;
@@ -12,7 +13,6 @@ mod timer_session;
 mod timer_view;
 #[cfg(target_os = "linux")]
 mod tray;
-mod white_noise;
 mod workspace;
 
 use gpui_kit::{

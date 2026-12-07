@@ -513,12 +513,12 @@ impl TimerView {
         let audio = session.workspace().audio();
         let status = match session.noise() {
             NoisePlayback::Starting { .. } => "Opening audio output…",
-            NoisePlayback::Playing(_) => "Playing during focus.",
+            NoisePlayback::Playing(_) => "Playing pink noise.",
             NoisePlayback::Unavailable => {
                 "Audio unavailable. Check your output device and resume to retry."
             }
             NoisePlayback::Silent if audio.is_enabled() && audio.volume() == 0 => "Muted.",
-            NoisePlayback::Silent => "Plays only while a focus session is running.",
+            NoisePlayback::Silent => "Soft pink noise while the focus timer runs.",
         };
         v_flex()
             .mt_2()
@@ -530,8 +530,8 @@ impl TimerView {
                 h_flex()
                     .gap_4()
                     .child(
-                        Switch::new("white-noise")
-                            .label("White noise")
+                        Switch::new("focus-noise")
+                            .label("Focus noise")
                             .checked(audio.is_enabled())
                             .on_change(cx.listener(|this, enabled, _, cx| {
                                 this.session.update(cx, |session, cx| {
@@ -550,7 +550,7 @@ impl TimerView {
                             .child(div().flex_none().child("Volume"))
                             .child(
                                 Slider::new(&self.volume_slider)
-                                    .accessibility_label("White noise volume")
+                                    .accessibility_label("Focus noise volume")
                                     .w(rems(7.5))
                                     .min_w_0()
                                     .disabled(!audio.is_enabled()),

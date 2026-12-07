@@ -49,7 +49,7 @@ impl Preferences {
     }
 }
 
-/// Persisted white-noise controls, independent of the settings dialog draft.
+/// Persisted focus-noise controls, independent of the settings dialog draft.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct AudioPreferences {
     enabled: bool,
@@ -368,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_old_workspaces_and_persists_white_noise_preferences() {
+    fn reads_old_workspaces_and_persists_focus_noise_preferences() {
         let old_workspace = "tomodoro\t1\n25\t5\t15\t4\tfalse\tfalse\tfalse\ntask\tRead\n";
         let mut workspace = Workspace::decode(old_workspace).expect("v1 data is still supported");
         assert_eq!(workspace.audio(), super::AudioPreferences::default());
@@ -378,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_running_unmuted_focus_session_plays_white_noise() {
+    fn only_a_running_unmuted_focus_session_plays_focus_noise() {
         use std::time::{Duration, Instant};
 
         let mut audio = super::AudioPreferences::default();

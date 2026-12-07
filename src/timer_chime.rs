@@ -7,7 +7,7 @@ use crate::audio_output::AudioOutput;
 const NOTE_LENGTH: f32 = 0.20;
 const SECOND_NOTE_START: f32 = 0.24;
 
-/// Plays a short two-note cue independently of the notification and white-noise stream.
+/// Plays a short two-note cue independently of the notification and focus-noise stream.
 pub(crate) fn play(cx: &App) {
     let executor = cx.background_executor().clone();
     cx.background_spawn(async move {

@@ -24,7 +24,7 @@ For other systems, download the file for your platform from [GitHub Releases](ht
 2. Press **Start**. The default cycle is **25 minutes of focus**, **5 minutes for a short break**, and **15 minutes for a long break** after every fourth focus session.
 3. Check **Statistics** to see completed focus sessions and time spent on each task.
 
-Use **Settings…** to change timer lengths, auto-start, the theme, or the chime. Turn on **White noise** from the timer screen if you want background sound during focus.
+Use **Settings…** to change timer lengths, auto-start, the theme, or the chime. Turn on **Focus noise** for a soft pink-noise background while you work.
 
 Minimizing Tomodoro keeps the timer running. Reopen it from the Dock on macOS or the taskbar on Windows. On Linux, click the tray icon to hide or reopen the window. Closing the window quits the app.
 
