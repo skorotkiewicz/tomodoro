@@ -6,11 +6,11 @@ A simple Pomodoro timer for Linux, macOS, and Windows. Pick a task, focus for 25
 
 ## Get Tomodoro
 
-On GitHub, open **Actions → Build**, choose a successful run for the version you want, and download the artifact for your platform. Extract the download, then:
+Download the file for your platform from [GitHub Releases](https://github.com/skorotkiewicz/tomodoro/releases):
 
-- **Linux:** Extract `tomodoro.tar.gz` and run `tomodoro` (x86-64 or ARM64).
-- **macOS:** Extract `Tomodoro.app.zip` and open `Tomodoro.app` (Apple Silicon or Intel).
-- **Windows:** Open `tomodoro.exe` (x86-64).
+- **Linux:** Extract the `.tar.gz` and run `tomodoro` (x86-64 or ARM64).
+- **macOS:** Extract the `.zip` and open `Tomodoro.app` (Apple Silicon or Intel).
+- **Windows:** Open `tomodoro-windows-x86_64.exe`.
 
 ## Get started
 

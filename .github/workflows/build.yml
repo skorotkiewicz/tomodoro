@@ -18,29 +18,30 @@ jobs:
           - runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             artifact: tomodoro-linux-x86_64
-            path: dist/tomodoro.tar.gz
+            extension: tar.gz
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             artifact: tomodoro-linux-arm64
-            path: dist/tomodoro.tar.gz
+            extension: tar.gz
           - runner: macos-15
             target: aarch64-apple-darwin
             artifact: tomodoro-macos-arm64
-            path: dist/Tomodoro.app.zip
+            extension: zip
           - runner: macos-15-intel
             target: x86_64-apple-darwin
             artifact: tomodoro-macos-x86_64
-            path: dist/Tomodoro.app.zip
+            extension: zip
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
             artifact: tomodoro-windows-x86_64
-            path: target/x86_64-pc-windows-msvc/release/tomodoro.exe
+            extension: exe
 
     defaults:
       run:
         shell: bash
     env:
       CARGO_TERM_COLOR: always
+      ARTIFACT: ${{ matrix.artifact }}
       TARGET: ${{ matrix.target }}
 
     steps:
@@ -68,7 +69,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist
-          tar -czf dist/tomodoro.tar.gz -C "target/$TARGET/release" tomodoro
+          tar -czf "dist/$ARTIFACT.tar.gz" -C "target/$TARGET/release" tomodoro
 
       - name: Package macOS app bundle
         if: runner.os == 'macOS'
@@ -77,10 +78,39 @@ jobs:
           mkdir -p "$bundle/Contents/MacOS"
           cp assets/macos/Info.plist "$bundle/Contents/Info.plist"
           cp "target/$TARGET/release/tomodoro" "$bundle/Contents/MacOS/tomodoro"
-          ditto -c -k --sequesterRsrc --keepParent "$bundle" dist/Tomodoro.app.zip
+          ditto -c -k --sequesterRsrc --keepParent "$bundle" "dist/$ARTIFACT.zip"
+
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        run: |
+          mkdir -p dist
+          cp "target/$TARGET/release/tomodoro.exe" "dist/$ARTIFACT.exe"
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.path }}
+          path: dist/${{ matrix.artifact }}.${{ matrix.extension }}
           if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: tomodoro-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create --verify-tag --generate-notes --title "Tomodoro $RELEASE_TAG" \
+            -- "$RELEASE_TAG" release-assets/*

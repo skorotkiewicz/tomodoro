@@ -46,9 +46,9 @@ On Linux, `ksni` registers a StatusNotifierItem with your desktop tray. On Wayba
 
 On macOS and Windows, minimize Tomodoro to keep the timer running, then reopen the window from the Dock or taskbar.
 
-## CI builds
+## Releases
 
-The [Build workflow](.github/workflows/build.yml) builds release binaries only when a `v*` tag (such as `v0.1.0`) is pushed to GitHub. Download the Linux x86-64 or ARM64 binary, macOS Apple Silicon or Intel `.app` bundle, or Windows x86-64 `.exe` from the workflow run’s **Artifacts**. These builds are not signed for distribution or published as GitHub Releases.
+The [Build workflow](.github/workflows/build.yml) runs only when a `v*` tag (such as `v0.1.0`) is pushed to GitHub. Once all five builds pass, it publishes a GitHub Release with generated notes and the Linux x86-64 and ARM64 archives, Apple Silicon and Intel macOS bundles, and Windows x86-64 executable. The builds are also available as workflow artifacts and are not signed for distribution.
 
 ## Checks
 
