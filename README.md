@@ -18,6 +18,24 @@ The default cycle is **25 minutes of focus**, **5 minutes for a short break**, a
 
 Preferences, tasks, and completed sessions are stored locally. On Linux, the file is `$XDG_DATA_HOME/tomodoro/workspace.tsv` (default: `~/.local/share/tomodoro/workspace.tsv`). On macOS it is under `~/Library/Application Support/tomodoro/`; on Windows, under `%LOCALAPPDATA%\tomodoro\`. The active countdown starts fresh on launch. Browser picture-in-picture and web backup import are not included.
 
+## Completion notifications
+
+When a focus session or break finishes, Tomodoro shows a toast in its focused window. If the window is unfocused or hidden in the tray, Tomodoro posts a desktop notification instead, without bringing its window forward. Skipping an interval early does not send an alert. If desktop alerts are missing, check your notification settings and Do Not Disturb mode. On Linux, a notification daemon such as Mako or Dunst must be running.
+
+A short chime plays on the default audio output when an interval ends, even in the tray. To mute it without turning off visual alerts, clear **Play a sound when the timer ends** in **Settings…** and save. This setting is independent of white noise and the system notification sound.
+
+On macOS, desktop notifications require an app bundle. To build and launch one locally:
+
+```sh
+cargo build --release --locked
+mkdir -p target/Tomodoro.app/Contents/MacOS
+cp assets/macos/Info.plist target/Tomodoro.app/Contents/Info.plist
+cp target/release/tomodoro target/Tomodoro.app/Contents/MacOS/tomodoro
+open target/Tomodoro.app
+```
+
+Allow notifications for Tomodoro when macOS asks. A plain `cargo run` on macOS only supports the in-app toast.
+
 ## White noise
 
 On the **Timer** tab, turn on **White noise** below the task picker, set the **Volume**, and press **Start**. Sound plays through the default output only during a running focus interval. It stops when you pause, reset, or leave focus. The switch and volume are saved with your other preferences.

@@ -1,49 +1,27 @@
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicU8, Ordering},
-    },
-    time::Duration,
+use std::sync::{
+    Arc,
+    atomic::{AtomicU8, Ordering},
 };
 
-use cpal::{
-    Device, Error, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, StreamConfig,
-    traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _},
-};
+use cpal::Error;
+
+use crate::audio_output::AudioOutput;
 
 /// One output stream; dropping it stops playback and releases the device.
 pub(crate) struct WhiteNoise {
-    // The device callback and UI run independently. These two values need no lock.
     volume: Arc<AtomicU8>,
-    failed: Arc<AtomicBool>,
-    _stream: Stream,
+    output: AudioOutput,
 }
 
 impl WhiteNoise {
     pub(crate) fn start(volume: u8) -> Result<Self, Error> {
-        let device = cpal::default_host()
-            .default_output_device()
-            .ok_or(ErrorKind::DeviceNotAvailable)?;
-        let config = device.default_output_config()?;
         let volume = Arc::new(AtomicU8::new(volume));
-        let failed = Arc::new(AtomicBool::new(false));
-        let format = config.sample_format();
-        let config = config.config();
-        let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, config, &volume, &failed),
-            SampleFormat::F64 => build::<f64>(&device, config, &volume, &failed),
-            SampleFormat::I16 => build::<i16>(&device, config, &volume, &failed),
-            SampleFormat::I24 => build::<cpal::I24>(&device, config, &volume, &failed),
-            SampleFormat::I32 => build::<i32>(&device, config, &volume, &failed),
-            SampleFormat::U16 => build::<u16>(&device, config, &volume, &failed),
-            _ => Err(ErrorKind::UnsupportedConfig.into()),
-        }?;
-        stream.play()?;
-        Ok(Self {
-            volume,
-            failed,
-            _stream: stream,
-        })
+        let control = Arc::clone(&volume);
+        let output = AudioOutput::start(move |sample_rate| {
+            let mut noise = NoiseSamples::new(sample_rate);
+            move || noise.next_sample(control.load(Ordering::Relaxed))
+        })?;
+        Ok(Self { volume, output })
     }
 
     pub(crate) fn set_volume(&self, volume: u8) {
@@ -51,35 +29,8 @@ impl WhiteNoise {
     }
 
     pub(crate) fn has_failed(&self) -> bool {
-        self.failed.load(Ordering::Relaxed)
+        self.output.has_failed()
     }
-}
-
-fn build<T: SizedSample + FromSample<f32>>(
-    device: &Device,
-    config: StreamConfig,
-    volume: &Arc<AtomicU8>,
-    failed: &Arc<AtomicBool>,
-) -> Result<Stream, Error> {
-    let channels = usize::from(config.channels);
-    let mut noise = NoiseSamples::new(config.sample_rate);
-    let volume = Arc::clone(volume);
-    let failed = Arc::clone(failed);
-    device.build_output_stream(
-        config,
-        move |output: &mut [T], _| {
-            let volume = volume.load(Ordering::Relaxed);
-            for frame in output.chunks_mut(channels) {
-                frame.fill(T::from_sample(noise.next_sample(volume)));
-            }
-        },
-        move |error| {
-            if !matches!(error.kind(), ErrorKind::Xrun | ErrorKind::RealtimeDenied) {
-                failed.store(true, Ordering::Relaxed);
-            }
-        },
-        Some(Duration::from_secs(2)),
-    )
 }
 
 struct NoiseSamples {

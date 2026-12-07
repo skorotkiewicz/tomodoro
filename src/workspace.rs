@@ -10,10 +10,17 @@ const HEADER: &str = "tomodoro\t1";
 const MAX_TASK_NAME: usize = 80;
 
 /// User preferences shared by the timer, the settings dialog, and storage.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Preferences {
     schedule: Schedule,
     light_theme: bool,
+    timer_sounds: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self::new(Schedule::default(), false /* Use the dark theme. */)
+    }
 }
 
 impl Preferences {
@@ -21,6 +28,7 @@ impl Preferences {
         Self {
             schedule,
             light_theme,
+            timer_sounds: true,
         }
     }
 
@@ -30,6 +38,14 @@ impl Preferences {
 
     pub(crate) fn light_theme(self) -> bool {
         self.light_theme
+    }
+
+    pub(crate) fn timer_sounds(self) -> bool {
+        self.timer_sounds
+    }
+
+    pub(crate) fn set_timer_sounds(&mut self, enabled: bool) {
+        self.timer_sounds = enabled;
     }
 }
 
@@ -205,6 +221,9 @@ impl Workspace {
             schedule.autostart(Phase::ShortBreak),
             preferences.light_theme(),
         );
+        if !preferences.timer_sounds() {
+            text.push_str("timer-sounds\tfalse\n");
+        }
         if self.audio != AudioPreferences::default() {
             let _ = writeln!(text, "noise\t{}\t{}", self.audio.enabled, self.audio.volume);
         }
@@ -253,6 +272,7 @@ impl Workspace {
         for line in lines {
             let (kind, fields) = line.split_once('\t')?;
             match kind {
+                "timer-sounds" => workspace.preferences.set_timer_sounds(fields.parse().ok()?),
                 "noise" => {
                     let (enabled, volume) = fields.split_once('\t')?;
                     let volume = volume.parse().ok().filter(|&value| value <= 100)?;
@@ -332,6 +352,18 @@ mod tests {
         workspace.record_focus(35 * 60, UNIX_EPOCH);
         workspace.set_selected_task(None);
         workspace.record_focus(35 * 60, UNIX_EPOCH + Duration::from_secs(1));
+        assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
+    }
+
+    #[test]
+    fn enables_timer_sounds_for_old_workspaces_and_saves_mute() {
+        let old_workspace = "tomodoro\t1\n25\t5\t15\t4\tfalse\tfalse\tfalse\n";
+        let mut workspace = Workspace::decode(old_workspace).expect("v1 data is still supported");
+        assert!(
+            workspace.preferences().timer_sounds(),
+            "Chimes default to on"
+        );
+        workspace.preferences.set_timer_sounds(false);
         assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
     }
 

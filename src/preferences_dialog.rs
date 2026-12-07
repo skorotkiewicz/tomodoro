@@ -56,6 +56,7 @@ struct PreferencesDialog {
     auto_focus: bool,
     auto_break: bool,
     light_theme: bool,
+    timer_sounds: bool,
     error: Option<&'static str>,
     _subscriptions: Vec<Subscription>,
 }
@@ -94,6 +95,7 @@ impl PreferencesDialog {
             auto_focus: schedule.autostart(Phase::Focus),
             auto_break: schedule.autostart(Phase::ShortBreak),
             light_theme: preferences.light_theme(),
+            timer_sounds: preferences.timer_sounds(),
             error: None,
             _subscriptions: subscriptions,
         }
@@ -129,7 +131,9 @@ impl PreferencesDialog {
             .ok_or("Rounds per cycle must be between 1 and 18.")?;
         let schedule = Schedule::new(minutes, rounds, self.auto_focus, self.auto_break)
             .ok_or("Check the interval lengths and rounds per cycle.")?;
-        Ok(Preferences::new(schedule, self.light_theme))
+        let mut preferences = Preferences::new(schedule, self.light_theme);
+        preferences.set_timer_sounds(self.timer_sounds);
+        Ok(preferences)
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -200,6 +204,15 @@ impl Render for PreferencesDialog {
                             .checked(self.auto_break)
                             .on_change(cx.listener(|this, checked, _, cx| {
                                 this.auto_break = *checked;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Checkbox::new("timer-sounds")
+                            .label("Play a sound when the timer ends")
+                            .checked(self.timer_sounds)
+                            .on_change(cx.listener(|this, checked, _, cx| {
+                                this.timer_sounds = *checked;
                                 cx.notify();
                             })),
                     )

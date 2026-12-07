@@ -3,13 +3,18 @@ use gpui_kit::{App, Entity, SystemNotification};
 
 use crate::{
     timer::{Completion, Phase, Playback},
+    timer_chime,
     timer_session::TimerSession,
 };
 
 /// Routes completion alerts for the session, even when it has no window.
 pub(crate) fn register(session: &Entity<TimerSession>, cx: &mut App) {
     cx.subscribe(session, |session, completion: &Completion, cx| {
-        let timer = session.read(cx).timer();
+        let session = session.read(cx);
+        if session.workspace().preferences().timer_sounds() {
+            timer_chime::play(cx);
+        }
+        let timer = session.timer();
         let title = match completion.phase() {
             Phase::Focus => "Focus session complete",
             Phase::ShortBreak | Phase::LongBreak => "Break complete",

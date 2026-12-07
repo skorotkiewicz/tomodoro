@@ -1,6 +1,7 @@
 //! Tomodoro, an offline Pomodoro timer built with GPUI Kit.
 #![warn(missing_docs)]
 
+mod audio_output;
 mod completion_notice;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod native_tray;
@@ -8,6 +9,7 @@ mod palette;
 mod preferences_dialog;
 mod task_dialog;
 mod timer;
+mod timer_chime;
 mod timer_session;
 mod timer_view;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
