@@ -4,7 +4,7 @@ Tomodoro is a native Rust desktop Pomodoro timer built with [GPUI Kit](https://g
 
 ## Run
 
-With a current stable Rust toolchain and GPUI Kit’s native build dependencies installed:
+With a current stable Rust toolchain and GPUI Kit’s native build dependencies installed (plus ALSA headers on Linux, such as `alsa-lib` on Arch or `libasound2-dev` on Debian/Ubuntu):
 
 ```sh
 cargo run --locked
@@ -16,7 +16,19 @@ The default cycle is **25 minutes of focus**, **5 minutes for a short break**, a
 - Pick a task before starting a focus session to attribute your time to it. Only focus sessions that run to completion appear in **Statistics**.
 - Use **Ctrl+Enter** to start, pause, or resume, **Ctrl+R** to reset, **Ctrl+Shift+Right** to skip, and **Ctrl+,** for settings. On macOS, use **Command** instead of **Ctrl**. Press **Tab** to move between controls and **Escape** to dismiss a dialog.
 
-Preferences, tasks, and completed sessions are stored locally. On Linux, the file is `$XDG_DATA_HOME/tomodoro/workspace.tsv` (default: `~/.local/share/tomodoro/workspace.tsv`). On macOS it is under `~/Library/Application Support/tomodoro/`; on Windows, under `%LOCALAPPDATA%\tomodoro\`. The active countdown starts fresh on launch. Browser picture-in-picture, white noise, and web backup import are not included.
+Preferences, tasks, and completed sessions are stored locally. On Linux, the file is `$XDG_DATA_HOME/tomodoro/workspace.tsv` (default: `~/.local/share/tomodoro/workspace.tsv`). On macOS it is under `~/Library/Application Support/tomodoro/`; on Windows, under `%LOCALAPPDATA%\tomodoro\`. The active countdown starts fresh on launch. Browser picture-in-picture and web backup import are not included.
+
+## White noise
+
+On the **Timer** tab, turn on **White noise** below the task picker, set the **Volume**, and press **Start**. Sound plays through the default output only during a running focus interval. It stops when you pause, reset, or leave focus. The switch and volume are saved with your other preferences.
+
+## System tray
+
+Start the app normally with `cargo run --locked`; no separate tray command is needed. **Show Tomodoro** brings the existing window forward without resetting the timer. **Quit Tomodoro** or closing the window exits the app.
+
+- **Linux:** `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Click the icon to show Tomodoro or open its menu. Wayland compositors may restrict requests to bring a window forward.
+- **macOS:** `tray-icon` adds a menu bar item. Click it and choose **Show Tomodoro** or **Quit Tomodoro**.
+- **Windows:** `tray-icon` adds a notification-area icon. Left-click to show Tomodoro or right-click for the menu. If it isn’t visible, check the taskbar’s hidden icons. The icon is from the [original Tomodoro app](assets/LICENSE-tomodoro.md).
 
 ## Checks
 

@@ -1,12 +1,14 @@
 //! Tomodoro, an offline Pomodoro timer built with GPUI Kit.
 #![warn(missing_docs)]
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod native_tray;
 mod palette;
 mod preferences_dialog;
 mod task_dialog;
 mod timer;
 mod timer_view;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod tray;
 mod white_noise;
 mod workspace;
@@ -19,6 +21,8 @@ use crate::{
     timer_view::TimerView,
     workspace::{Workspace, workspace_path},
 };
+
+const APP_ID: &str = "com.tomodoro.desktop";
 
 fn main() {
     let path = workspace_path();
@@ -61,14 +65,14 @@ fn main() {
                     title: Some("Tomodoro".into()),
                     ..Default::default()
                 }),
-                app_id: Some("com.tomodoro.desktop".to_owned()),
+                app_id: Some(APP_ID.to_owned()),
                 ..Default::default()
             };
             match gpui_kit::open_window(options, cx, move |window, cx| {
                 cx.new(|cx| TimerView::new(workspace, path, notice, window, cx))
             }) {
                 Ok((_window, _)) => {
-                    #[cfg(target_os = "linux")]
+                    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
                     tray::register(_window, cx);
                     cx.activate(true);
                 }
