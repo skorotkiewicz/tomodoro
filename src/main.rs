@@ -86,7 +86,7 @@ fn open_main_window(
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            size(px(720.), px(690.)),
+            size(px(520.), px(730.)),
             cx,
         ))),
         window_min_size: Some(size(px(520.), px(570.))),

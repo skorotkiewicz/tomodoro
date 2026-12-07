@@ -69,13 +69,19 @@ impl PreferencesDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let schedule = preferences.schedule();
+        let defaults = Schedule::default();
         let [focus, short_break, long_break] = Phase::ALL.map(|phase| {
             cx.new(|cx| {
-                InputState::new(window, cx).default_value(schedule.minutes(phase).to_string())
+                InputState::new(window, cx)
+                    .default_value(schedule.minutes(phase).to_string())
+                    .placeholder(defaults.minutes(phase).to_string())
             })
         });
-        let rounds =
-            cx.new(|cx| InputState::new(window, cx).default_value(schedule.rounds().to_string()));
+        let rounds = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(schedule.rounds().to_string())
+                .placeholder(defaults.rounds().to_string())
+        });
         let subscriptions = [&focus, &short_break, &long_break, &rounds]
             .into_iter()
             .map(|input| {
