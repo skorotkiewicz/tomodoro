@@ -1,6 +1,7 @@
 //! Tomodoro, an offline Pomodoro timer built with GPUI Kit.
 #![warn(missing_docs)]
 
+mod completion_notice;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod native_tray;
 mod palette;
@@ -56,11 +57,13 @@ fn main() {
             QuitMode::LastWindowClosed
         })
         .run(move |cx| {
+            cx.set_app_identity(APP_ID, "Tomodoro");
             gpui_kit::init(cx);
             timer_view::bind_keys(cx);
             palette::apply(workspace.preferences().light_theme(), cx);
 
             let session = cx.new(|_| TimerSession::new(workspace, path, notice));
+            completion_notice::register(&session, cx);
             match open_main_window(&session, cx) {
                 Ok(_window) => {
                     #[cfg(target_os = "linux")]

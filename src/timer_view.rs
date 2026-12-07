@@ -7,7 +7,6 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, IndexPath, Sizable as _, WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
-    notification::Notification,
     progress::{Progress, ProgressCircle},
     scroll::ScrollableElement as _,
     select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
@@ -24,7 +23,7 @@ use gpui_kit::{
 
 use crate::{
     palette, preferences_dialog, task_dialog,
-    timer::{Completion, Phase, Playback, Timer},
+    timer::{Phase, Playback, Timer},
     timer_session::{NoisePlayback, TimerCommand, TimerSession},
     workspace::{Preferences, Workspace},
 };
@@ -138,7 +137,7 @@ pub(crate) struct TimerView {
     task_picker: Entity<SelectState<SearchableVec<TaskChoice>>>,
     period_picker: Entity<SelectState<SearchableVec<Period>>>,
     primary_focus: FocusHandle,
-    _subscriptions: [Subscription; 5],
+    _subscriptions: [Subscription; 4],
 }
 
 impl TimerView {
@@ -193,24 +192,6 @@ impl TimerView {
             });
         });
         let refresh = cx.observe(&session, |_, _, cx| cx.notify());
-        let completion_subscription = cx.subscribe_in(
-            &session,
-            window,
-            |_, session, completion: &Completion, window, cx| {
-                let timer = session.read(cx).timer();
-                let title = if completion.phase() == Phase::Focus {
-                    "Focus session complete"
-                } else {
-                    "Break complete"
-                };
-                let message = if matches!(timer.playback(), Playback::Running { .. }) {
-                    format!("{} started.", timer.phase().label())
-                } else {
-                    format!("{} is ready when you are.", timer.phase().label())
-                };
-                window.push_notification(Notification::new().title(title).message(message), cx);
-            },
-        );
         let primary_focus = cx.focus_handle().tab_stop(true);
         primary_focus.focus(window, cx);
         Self {
@@ -225,7 +206,6 @@ impl TimerView {
                 period_subscription,
                 volume_subscription,
                 refresh,
-                completion_subscription,
             ],
         }
     }
