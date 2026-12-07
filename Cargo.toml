@@ -1,6 +1,6 @@
 [package]
 name = "tomodoro"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 
@@ -13,3 +13,6 @@ url = "2.5.9"
 [target.'cfg(target_os = "linux")'.dependencies]
 async-channel = "2.5.0"
 ksni = { version = "0.3.8", default-features = false, features = ["async-io"] }
+
+[profile.release]
+strip = "symbols"
