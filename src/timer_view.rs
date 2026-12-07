@@ -51,12 +51,23 @@ actions!(
 
 /// Registers application shortcuts before opening the window.
 pub(crate) fn bind_keys(cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    let keys = ["cmd-enter", "cmd-r", "cmd-shift-right", "cmd-,", "cmd-q"];
+    #[cfg(not(target_os = "macos"))]
+    let keys = [
+        "ctrl-enter",
+        "ctrl-r",
+        "ctrl-shift-right",
+        "ctrl-,",
+        "ctrl-q",
+    ];
+    let [toggle, reset, skip, settings, quit] = keys;
     cx.bind_keys([
-        KeyBinding::new("secondary-enter", ToggleCountdown, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-r", ResetInterval, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-shift-right", SkipInterval, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-,", OpenSettings, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-q", Quit, None),
+        KeyBinding::new(toggle, ToggleCountdown, Some(KEY_CONTEXT)),
+        KeyBinding::new(reset, ResetInterval, Some(KEY_CONTEXT)),
+        KeyBinding::new(skip, SkipInterval, Some(KEY_CONTEXT)),
+        KeyBinding::new(settings, OpenSettings, Some(KEY_CONTEXT)),
+        KeyBinding::new(quit, Quit, None),
     ]);
     cx.on_action(|_: &Quit, cx| cx.quit());
 }
@@ -166,7 +177,10 @@ impl TimerView {
                 cx.notify();
             }
         });
-        let period_subscription = cx.subscribe(&period_picker, |_, _, _, cx| cx.notify());
+        let period_subscription = cx.subscribe(
+            &period_picker,
+            |_, _, _: &SelectEvent<SearchableVec<Period>>, cx| cx.notify(),
+        );
         let primary_focus = cx.focus_handle().tab_stop(true);
         primary_focus.focus(window, cx);
         Self {

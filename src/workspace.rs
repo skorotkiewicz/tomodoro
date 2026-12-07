@@ -202,9 +202,7 @@ impl Workspace {
                 "task" => workspace.add_task(fields).ok()?,
                 "selected" => {
                     workspace.set_selected_task(Some(fields));
-                    if workspace.selected_task().is_none() {
-                        return None;
-                    }
+                    workspace.selected_task()?;
                 }
                 "focus" => {
                     let (ended_at, rest) = fields.split_once('\t')?;
