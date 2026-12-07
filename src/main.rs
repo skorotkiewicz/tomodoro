@@ -6,6 +6,9 @@ mod preferences_dialog;
 mod task_dialog;
 mod timer;
 mod timer_view;
+#[cfg(target_os = "linux")]
+mod tray;
+mod white_noise;
 mod workspace;
 
 use gpui_kit::{
@@ -61,13 +64,18 @@ fn main() {
                 app_id: Some("com.tomodoro.desktop".to_owned()),
                 ..Default::default()
             };
-            if let Err(error) = gpui_kit::open_window(options, cx, move |window, cx| {
+            match gpui_kit::open_window(options, cx, move |window, cx| {
                 cx.new(|cx| TimerView::new(workspace, path, notice, window, cx))
             }) {
-                eprintln!("Couldn't open Tomodoro: {error}");
-                cx.quit();
-            } else {
-                cx.activate(true);
+                Ok((_window, _)) => {
+                    #[cfg(target_os = "linux")]
+                    tray::register(_window, cx);
+                    cx.activate(true);
+                }
+                Err(error) => {
+                    eprintln!("Couldn't open Tomodoro: {error}");
+                    cx.quit();
+                }
             }
         });
 }

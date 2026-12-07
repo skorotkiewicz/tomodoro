@@ -12,6 +12,8 @@ use gpui_kit::component::{
     progress::{Progress, ProgressCircle},
     scroll::ScrollableElement as _,
     select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    slider::{Slider, SliderEvent, SliderState},
+    switch::Switch,
     tab::{Tab, TabBar},
     v_flex,
 };
@@ -25,6 +27,7 @@ use gpui_kit::{
 use crate::{
     palette, preferences_dialog, task_dialog,
     timer::{Phase, Playback, Timer},
+    white_noise::WhiteNoise,
     workspace::{Preferences, Workspace},
 };
 
@@ -129,6 +132,13 @@ impl SelectItem for TaskChoice {
     }
 }
 
+enum NoisePlayback {
+    Silent,
+    Starting { _task: Task<()> },
+    Playing(WhiteNoise),
+    Unavailable,
+}
+
 /// The single-window workspace and owner of the timer task.
 pub(crate) struct TimerView {
     timer: Timer,
@@ -136,11 +146,13 @@ pub(crate) struct TimerView {
     path: Option<PathBuf>,
     storage_notice: Option<&'static str>,
     page: Page,
+    volume_slider: Entity<SliderState>,
+    noise: NoisePlayback,
     task_picker: Entity<SelectState<SearchableVec<TaskChoice>>>,
     period_picker: Entity<SelectState<SearchableVec<Period>>>,
     primary_focus: FocusHandle,
     ticker: Option<Task<()>>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl TimerView {
@@ -181,6 +193,26 @@ impl TimerView {
             &period_picker,
             |_, _, _: &SelectEvent<SearchableVec<Period>>, cx| cx.notify(),
         );
+        let volume_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(100.)
+                .step(1.)
+                .default_value(f32::from(workspace.audio().volume()))
+        });
+        let volume_subscription = cx.subscribe(&volume_slider, |this, _, event, cx| match event {
+            SliderEvent::Change(value) => {
+                this.workspace
+                    .audio_mut()
+                    .set_volume(value.start().round() as u8);
+                this.sync_noise(cx);
+                cx.notify();
+            }
+            SliderEvent::Release(_) => {
+                this.persist();
+                cx.notify();
+            }
+        });
         let primary_focus = cx.focus_handle().tab_stop(true);
         primary_focus.focus(window, cx);
         Self {
@@ -192,8 +224,10 @@ impl TimerView {
             period_picker,
             primary_focus,
             page: Page::Timer,
+            volume_slider,
+            noise: NoisePlayback::Silent,
             ticker: None,
-            _subscriptions: [task_subscription, period_subscription],
+            _subscriptions: [task_subscription, period_subscription, volume_subscription],
         }
     }
 
@@ -261,6 +295,7 @@ impl TimerView {
             TimerCommand::Skip => self.timer.skip(),
             TimerCommand::Select(phase) => self.timer.select(phase),
         }
+        self.sync_noise(cx);
         self.ticker = None;
         if matches!(self.timer.playback(), Playback::Running { .. }) {
             self.ticker = Some(cx.spawn_in(
@@ -270,6 +305,7 @@ impl TimerView {
                         let next_tick = view.update_in(cx, |this, window, cx| {
                             let now = Instant::now();
                             this.complete(now, window, cx);
+                            this.sync_noise(cx);
                             cx.notify();
                             if let Playback::Running { .. } = this.timer.playback() {
                                 let remaining = this.timer.remaining(now);
@@ -291,6 +327,50 @@ impl TimerView {
             ));
         }
         cx.notify();
+    }
+
+    fn noise_volume(&self) -> Option<u8> {
+        self.workspace
+            .audio()
+            .volume_during(self.timer.phase(), self.timer.playback())
+    }
+
+    fn sync_noise(&mut self, cx: &mut Context<Self>) {
+        let Some(volume) = self.noise_volume() else {
+            self.noise = NoisePlayback::Silent;
+            return;
+        };
+        match &self.noise {
+            NoisePlayback::Silent => {
+                // Opening a device can block. Owning the task lets a pause or skip cancel it.
+                let stream = cx.background_spawn(async move { WhiteNoise::start(volume) });
+                let task = cx.spawn(async move |view, cx| {
+                    let result = stream.await;
+                    let _ = view.update(cx, |this, cx| {
+                        this.noise = match result {
+                            Ok(stream) => match this.noise_volume() {
+                                Some(volume) => {
+                                    stream.set_volume(volume);
+                                    NoisePlayback::Playing(stream)
+                                }
+                                None => NoisePlayback::Silent,
+                            },
+                            Err(error) => {
+                                eprintln!("Couldn't play white noise: {error}");
+                                NoisePlayback::Unavailable
+                            }
+                        };
+                        cx.notify();
+                    });
+                });
+                self.noise = NoisePlayback::Starting { _task: task };
+            }
+            NoisePlayback::Playing(stream) if stream.has_failed() => {
+                self.noise = NoisePlayback::Unavailable;
+            }
+            NoisePlayback::Playing(stream) => stream.set_volume(volume),
+            NoisePlayback::Starting { .. } | NoisePlayback::Unavailable => {}
+        }
     }
 
     fn complete(&mut self, now: Instant, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -568,8 +648,74 @@ impl TimerView {
                                     .text_sm()
                                     .text_color(theme.muted_foreground)
                                     .child(task_description),
+                            )
+                            .child(self.render_noise(cx)),
+                    ),
+            )
+    }
+
+    fn render_noise(&self, cx: &Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let audio = self.workspace.audio();
+        let status = match self.noise {
+            NoisePlayback::Starting { .. } => "Opening audio output…",
+            NoisePlayback::Playing(_) => "Playing during focus.",
+            NoisePlayback::Unavailable => {
+                "Audio unavailable. Check your output device and resume to retry."
+            }
+            NoisePlayback::Silent if audio.is_enabled() && audio.volume() == 0 => "Muted.",
+            NoisePlayback::Silent => "Plays only while a focus session is running.",
+        };
+        v_flex()
+            .mt_2()
+            .gap_1()
+            .pt_3()
+            .border_t_1()
+            .border_color(theme.border)
+            .child(
+                h_flex()
+                    .gap_4()
+                    .child(
+                        Switch::new("white-noise")
+                            .label("White noise")
+                            .checked(audio.is_enabled())
+                            .on_change(cx.listener(|this, enabled, _, cx| {
+                                this.workspace.audio_mut().set_enabled(*enabled);
+                                this.sync_noise(cx);
+                                this.persist();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap_2()
+                            .justify_end()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(div().flex_none().child("Volume"))
+                            .child(
+                                Slider::new(&self.volume_slider)
+                                    .accessibility_label("White noise volume")
+                                    .w(rems(7.5))
+                                    .min_w_0()
+                                    .disabled(!audio.is_enabled()),
+                            )
+                            .child(
+                                div()
+                                    .w_10()
+                                    .flex_none()
+                                    .text_right()
+                                    .child(format!("{}%", audio.volume())),
                             ),
                     ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(status),
             )
     }
 

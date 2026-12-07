@@ -5,3 +5,8 @@ edition = "2024"
 
 [dependencies]
 gpui-kit = "0.12.0"
+cpal = "0.18.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+async-channel = "2.5.0"
+ksni = { version = "0.3.8", default-features = false, features = ["async-io"] }

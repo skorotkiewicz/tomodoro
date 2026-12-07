@@ -4,7 +4,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::timer::{Phase, Schedule};
+use crate::timer::{Phase, Playback, Schedule};
 
 const HEADER: &str = "tomodoro\t1";
 const MAX_TASK_NAME: usize = 80;
@@ -33,6 +33,48 @@ impl Preferences {
     }
 }
 
+/// Persisted white-noise controls, independent of the settings dialog draft.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct AudioPreferences {
+    enabled: bool,
+    volume: u8,
+}
+
+impl Default for AudioPreferences {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            volume: 25,
+        }
+    }
+}
+
+impl AudioPreferences {
+    pub(crate) fn is_enabled(self) -> bool {
+        self.enabled
+    }
+
+    pub(crate) fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    pub(crate) fn volume(self) -> u8 {
+        self.volume
+    }
+
+    pub(crate) fn set_volume(&mut self, volume: u8) {
+        self.volume = volume.min(100);
+    }
+
+    pub(crate) fn volume_during(self, phase: Phase, playback: Playback) -> Option<u8> {
+        (self.enabled
+            && self.volume > 0
+            && phase == Phase::Focus
+            && matches!(playback, Playback::Running { .. }))
+        .then_some(self.volume)
+    }
+}
+
 /// One completed focus session, optionally associated with a named task.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Session {
@@ -55,6 +97,7 @@ impl Session {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Workspace {
     preferences: Preferences,
+    audio: AudioPreferences,
     tasks: Vec<String>,
     selected_task: Option<String>,
     sessions: Vec<Session>,
@@ -67,6 +110,14 @@ impl Workspace {
 
     pub(crate) fn set_preferences(&mut self, preferences: Preferences) {
         self.preferences = preferences;
+    }
+
+    pub(crate) fn audio(&self) -> AudioPreferences {
+        self.audio
+    }
+
+    pub(crate) fn audio_mut(&mut self) -> &mut AudioPreferences {
+        &mut self.audio
     }
 
     pub(crate) fn tasks(&self) -> impl Iterator<Item = &str> {
@@ -154,6 +205,9 @@ impl Workspace {
             schedule.autostart(Phase::ShortBreak),
             preferences.light_theme(),
         );
+        if self.audio != AudioPreferences::default() {
+            let _ = writeln!(text, "noise\t{}\t{}", self.audio.enabled, self.audio.volume);
+        }
         for task in self.tasks() {
             let _ = writeln!(text, "task\t{task}");
         }
@@ -199,6 +253,14 @@ impl Workspace {
         for line in lines {
             let (kind, fields) = line.split_once('\t')?;
             match kind {
+                "noise" => {
+                    let (enabled, volume) = fields.split_once('\t')?;
+                    let volume = volume.parse().ok().filter(|&value| value <= 100)?;
+                    workspace.audio = AudioPreferences {
+                        enabled: enabled.parse().ok()?,
+                        volume,
+                    };
+                }
                 "task" => workspace.add_task(fields).ok()?,
                 "selected" => {
                     workspace.set_selected_task(Some(fields));
@@ -255,7 +317,7 @@ pub(crate) fn workspace_path() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{Preferences, Workspace};
-    use crate::timer::Schedule;
+    use crate::timer::{Phase, Playback, Schedule};
     use std::time::{Duration, UNIX_EPOCH};
 
     #[test]
@@ -271,6 +333,38 @@ mod tests {
         workspace.set_selected_task(None);
         workspace.record_focus(35 * 60, UNIX_EPOCH + Duration::from_secs(1));
         assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
+    }
+
+    #[test]
+    fn reads_old_workspaces_and_persists_white_noise_preferences() {
+        let old_workspace = "tomodoro\t1\n25\t5\t15\t4\tfalse\tfalse\tfalse\ntask\tRead\n";
+        let mut workspace = Workspace::decode(old_workspace).expect("v1 data is still supported");
+        assert_eq!(workspace.audio(), super::AudioPreferences::default());
+        workspace.audio_mut().set_enabled(true);
+        workspace.audio_mut().set_volume(11);
+        assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
+    }
+
+    #[test]
+    fn only_a_running_unmuted_focus_session_plays_white_noise() {
+        use std::time::{Duration, Instant};
+
+        let mut audio = super::AudioPreferences::default();
+        let running = Playback::Running {
+            deadline: Instant::now() + Duration::from_secs(60),
+        };
+        assert_eq!(audio.volume_during(Phase::Focus, running), None);
+        audio.set_enabled(true);
+        assert_eq!(audio.volume_during(Phase::Focus, running), Some(25));
+        assert_eq!(audio.volume_during(Phase::ShortBreak, running), None);
+        assert_eq!(audio.volume_during(Phase::LongBreak, running), None);
+        assert_eq!(audio.volume_during(Phase::Focus, Playback::Ready), None);
+        let paused = Playback::Paused {
+            remaining: Duration::from_secs(30),
+        };
+        assert_eq!(audio.volume_during(Phase::Focus, paused), None);
+        audio.set_volume(0);
+        assert_eq!(audio.volume_during(Phase::Focus, running), None);
     }
 
     #[test]
