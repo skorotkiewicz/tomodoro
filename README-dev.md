@@ -40,17 +40,15 @@ Allow notifications for Tomodoro when macOS asks. A plain `cargo run` on macOS o
 
 On the **Timer** tab, turn on **White noise** below the task picker, set the **Volume**, and press **Start**. Sound plays through the default output only during a running focus interval. It stops when you pause, reset, or leave focus. The switch and volume are saved with your other preferences.
 
-## System tray
+## System tray (Linux)
 
-Start the app normally with `cargo run --locked`; no separate tray command is needed. **Quit Tomodoro** or closing the window with its Close button exits the app.
+On Linux, `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Click the icon or choose **Show / Hide Tomodoro** from its menu to toggle the window. The countdown keeps running while the window is hidden, as does white noise during focus if enabled. **Quit Tomodoro** or closing the window exits the app.
 
-- **Linux:** `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Left-click the icon or choose **Show / Hide Tomodoro** from its menu to toggle the window. The countdown continues when the window is hidden, as does white noise during focus if enabled.
-- **macOS:** `tray-icon` adds a menu bar item. Click it and choose **Show Tomodoro** or **Quit Tomodoro**.
-- **Windows:** `tray-icon` adds a notification-area icon. Left-click to show Tomodoro or right-click for the menu. If it isn’t visible, check the taskbar’s hidden icons. The icon is from the [original Tomodoro app](assets/LICENSE-tomodoro.md).
+On macOS and Windows, minimize Tomodoro to keep the timer running, then reopen the window from the Dock or taskbar.
 
 ## CI builds
 
-The [Build workflow](.github/workflows/build.yml) builds release binaries on pull requests, pushes to `main`, and `v*` tags. It can also be started manually from the **Actions** tab. Download the Linux x86-64 or ARM64 binary, macOS Apple Silicon or Intel `.app` bundle, or Windows x86-64 `.exe` from the workflow run’s **Artifacts**. These builds are not signed for distribution or published as GitHub Releases.
+The [Build workflow](.github/workflows/build.yml) builds release binaries only when a `v*` tag (such as `v0.1.0`) is pushed to GitHub. Download the Linux x86-64 or ARM64 binary, macOS Apple Silicon or Intel `.app` bundle, or Windows x86-64 `.exe` from the workflow run’s **Artifacts**. These builds are not signed for distribution or published as GitHub Releases.
 
 ## Checks
 

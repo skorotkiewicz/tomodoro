@@ -3,8 +3,6 @@
 
 mod audio_output;
 mod completion_notice;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-mod native_tray;
 mod palette;
 mod preferences_dialog;
 mod task_dialog;
@@ -12,7 +10,7 @@ mod timer;
 mod timer_chime;
 mod timer_session;
 mod timer_view;
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+#[cfg(target_os = "linux")]
 mod tray;
 mod white_noise;
 mod workspace;
@@ -70,8 +68,6 @@ fn main() {
                 Ok(_window) => {
                     #[cfg(target_os = "linux")]
                     tray::register(_window, session, cx);
-                    #[cfg(any(target_os = "macos", target_os = "windows"))]
-                    tray::register(_window, cx);
                     cx.activate(true);
                 }
                 Err(error) => {
