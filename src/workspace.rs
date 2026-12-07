@@ -4,10 +4,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use url::Url;
+
 use crate::timer::{Phase, Playback, Schedule};
 
 const HEADER: &str = "tomodoro\t1";
 const MAX_TASK_NAME: usize = 80;
+const MAX_RECENT_TRACKS: usize = 5;
 
 /// User preferences shared by the timer, the settings dialog, and storage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,11 +52,13 @@ impl Preferences {
     }
 }
 
-/// Persisted focus-noise controls, independent of the settings dialog draft.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Persisted focus audio and most-recently selected local files.
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct AudioPreferences {
     enabled: bool,
     volume: u8,
+    track_selected: bool,
+    recent_tracks: Vec<PathBuf>,
 }
 
 impl Default for AudioPreferences {
@@ -61,12 +66,14 @@ impl Default for AudioPreferences {
         Self {
             enabled: false,
             volume: 25,
+            track_selected: false,
+            recent_tracks: Vec::new(),
         }
     }
 }
 
 impl AudioPreferences {
-    pub(crate) fn is_enabled(self) -> bool {
+    pub(crate) fn is_enabled(&self) -> bool {
         self.enabled
     }
 
@@ -74,7 +81,7 @@ impl AudioPreferences {
         self.enabled = enabled;
     }
 
-    pub(crate) fn volume(self) -> u8 {
+    pub(crate) fn volume(&self) -> u8 {
         self.volume
     }
 
@@ -82,7 +89,35 @@ impl AudioPreferences {
         self.volume = volume.min(100);
     }
 
-    pub(crate) fn volume_during(self, phase: Phase, playback: Playback) -> Option<u8> {
+    pub(crate) fn selected_track(&self) -> Option<&Path> {
+        if self.track_selected {
+            self.recent_tracks.first().map(PathBuf::as_path)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn recent_tracks(&self) -> impl Iterator<Item = &Path> {
+        self.recent_tracks.iter().map(PathBuf::as_path)
+    }
+
+    pub(crate) fn select_noise(&mut self) {
+        self.track_selected = false;
+    }
+
+    pub(crate) fn select_track(&mut self, path: PathBuf) -> Result<(), &'static str> {
+        // File URLs keep tabs and newlines in filenames out of the TSV structure.
+        if Url::from_file_path(&path).is_err() {
+            return Err("Choose an audio file with a valid local path.");
+        }
+        self.recent_tracks.retain(|entry| entry != &path);
+        self.recent_tracks.insert(0, path);
+        self.recent_tracks.truncate(MAX_RECENT_TRACKS);
+        self.track_selected = true;
+        Ok(())
+    }
+
+    pub(crate) fn volume_during(&self, phase: Phase, playback: Playback) -> Option<u8> {
         (self.enabled
             && self.volume > 0
             && phase == Phase::Focus
@@ -128,8 +163,8 @@ impl Workspace {
         self.preferences = preferences;
     }
 
-    pub(crate) fn audio(&self) -> AudioPreferences {
-        self.audio
+    pub(crate) fn audio(&self) -> &AudioPreferences {
+        &self.audio
     }
 
     pub(crate) fn audio_mut(&mut self) -> &mut AudioPreferences {
@@ -224,8 +259,19 @@ impl Workspace {
         if !preferences.timer_sounds() {
             text.push_str("timer-sounds\tfalse\n");
         }
-        if self.audio != AudioPreferences::default() {
+        let defaults = AudioPreferences::default();
+        if self.audio.enabled != defaults.enabled || self.audio.volume != defaults.volume {
             let _ = writeln!(text, "noise\t{}\t{}", self.audio.enabled, self.audio.volume);
+        }
+        for url in self
+            .audio
+            .recent_tracks()
+            .filter_map(|path| Url::from_file_path(path).ok())
+        {
+            let _ = writeln!(text, "sound-track\t{url}");
+        }
+        if self.audio.selected_track().is_some() {
+            text.push_str("sound-source\tfile\n");
         }
         for task in self.tasks() {
             let _ = writeln!(text, "task\t{task}");
@@ -276,11 +322,17 @@ impl Workspace {
                 "noise" => {
                     let (enabled, volume) = fields.split_once('\t')?;
                     let volume = volume.parse().ok().filter(|&value| value <= 100)?;
-                    workspace.audio = AudioPreferences {
-                        enabled: enabled.parse().ok()?,
-                        volume,
-                    };
+                    workspace.audio.set_enabled(enabled.parse().ok()?);
+                    workspace.audio.set_volume(volume);
                 }
+                "sound-track" => {
+                    let path = Url::parse(fields).ok()?.to_file_path().ok()?;
+                    let tracks = &mut workspace.audio.recent_tracks;
+                    if tracks.len() < MAX_RECENT_TRACKS && !tracks.contains(&path) {
+                        tracks.push(path);
+                    }
+                }
+                "sound-source" if fields == "file" => workspace.audio.track_selected = true,
                 "task" => workspace.add_task(fields).ok()?,
                 "selected" => {
                     workspace.set_selected_task(Some(fields));
@@ -303,6 +355,9 @@ impl Workspace {
                 }
                 _ => return None,
             }
+        }
+        if workspace.audio.track_selected && workspace.audio.recent_tracks.is_empty() {
+            return None;
         }
         Some(workspace)
     }
@@ -371,14 +426,61 @@ mod tests {
     fn reads_old_workspaces_and_persists_focus_noise_preferences() {
         let old_workspace = "tomodoro\t1\n25\t5\t15\t4\tfalse\tfalse\tfalse\ntask\tRead\n";
         let mut workspace = Workspace::decode(old_workspace).expect("v1 data is still supported");
-        assert_eq!(workspace.audio(), super::AudioPreferences::default());
+        assert_eq!(workspace.audio(), &super::AudioPreferences::default());
         workspace.audio_mut().set_enabled(true);
         workspace.audio_mut().set_volume(11);
         assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
     }
 
     #[test]
-    fn only_a_running_unmuted_focus_session_plays_focus_noise() {
+    fn remembers_five_unique_recent_sounds_and_restores_the_selected_track() {
+        let mut workspace = Workspace::default();
+        let tracks: Vec<_> = (0..6)
+            .map(|index| std::env::temp_dir().join(format!("rain #{index} %.wav")))
+            .collect();
+        for path in &tracks {
+            workspace
+                .audio_mut()
+                .select_track(path.to_path_buf())
+                .expect("Temporary directory gives an absolute local path");
+        }
+        workspace
+            .audio_mut()
+            .select_track(tracks[3].to_path_buf())
+            .expect("A recent track can be selected again");
+        let audio = workspace.audio();
+        assert_eq!(audio.selected_track(), Some(tracks[3].as_path()));
+        assert_eq!(
+            audio.recent_tracks().collect::<Vec<_>>(),
+            [3, 5, 4, 2, 1].map(|index| tracks[index].as_path())
+        );
+        assert_eq!(
+            Workspace::decode(&workspace.encode()).as_ref(),
+            Some(&workspace)
+        );
+
+        workspace.audio_mut().select_noise();
+        assert_eq!(workspace.audio().selected_track(), None);
+        assert_eq!(workspace.audio().recent_tracks().count(), 5);
+        assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserves_paths_that_cannot_be_written_verbatim_to_the_workspace() {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt as _};
+
+        let mut workspace = Workspace::default();
+        let file_name = OsStr::from_bytes(b"night\tnoise\n\xff.ogg");
+        workspace
+            .audio_mut()
+            .select_track(std::env::temp_dir().join(file_name))
+            .expect("File URLs can encode arbitrary POSIX filenames");
+        assert_eq!(Workspace::decode(&workspace.encode()), Some(workspace));
+    }
+
+    #[test]
+    fn only_a_running_unmuted_focus_session_plays_audio() {
         use std::time::{Duration, Instant};
 
         let mut audio = super::AudioPreferences::default();

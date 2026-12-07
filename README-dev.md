@@ -22,7 +22,7 @@ Preferences, tasks, and completed sessions are stored locally. On Linux, the fil
 
 When a focus session or break finishes, Tomodoro shows a toast in its focused window. If the window is unfocused or hidden in the tray, Tomodoro posts a desktop notification instead, without bringing its window forward. Skipping an interval early does not send an alert. If desktop alerts are missing, check your notification settings and Do Not Disturb mode. On Linux, a notification daemon such as Mako or Dunst must be running.
 
-A short chime plays on the default audio output when an interval ends, even in the tray. To mute it without turning off visual alerts, clear **Play a sound when the timer ends** in **Settings…** and save. This setting is independent of focus noise and the system notification sound.
+A short chime plays on the default audio output when an interval ends, even in the tray. To mute it without turning off visual alerts, clear **Play a sound when the timer ends** in **Settings…** and save. This setting is independent of focus audio and the system notification sound.
 
 On macOS, desktop notifications require an app bundle. To build and launch one locally:
 
@@ -36,13 +36,13 @@ open target/Tomodoro.app
 
 Allow notifications for Tomodoro when macOS asks. A plain `cargo run` on macOS only supports the in-app toast.
 
-## Focus noise
+## Focus audio
 
-On the **Timer** tab, turn on **Focus noise** below the task picker, set the **Volume**, and press **Start**. Tomodoro generates soft pink noise locally. It plays through the default output only during a running focus interval. It stops when you pause, reset, or leave focus. The switch and volume are saved with your other preferences.
+On the **Timer** tab, turn on **Focus audio** below the task picker and set the **Volume**. The **Sound** menu lets you keep the built-in **Focus noise** (soft pink noise) or loop a local MP3, WAV, FLAC, Ogg Vorbis, or AAC/M4A file. Audio plays through the default output only during focus. A custom track resumes from the same spot after a pause and starts over after a reset or break. Tomodoro saves your sound selection and up to five recent file paths, without copying the audio files.
 
 ## System tray (Linux)
 
-On Linux, `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Click the icon or choose **Show / Hide Tomodoro** from its menu to toggle the window. The countdown keeps running while the window is hidden, as does focus noise during focus if enabled. **Quit Tomodoro** or closing the window exits the app.
+On Linux, `ksni` registers a StatusNotifierItem with your desktop tray. On Waybar, enable the `tray` module. Click the icon or choose **Show / Hide Tomodoro** from its menu to toggle the window. The countdown keeps running while the window is hidden, as does focus audio during focus if enabled. **Quit Tomodoro** or closing the window exits the app.
 
 On macOS and Windows, minimize Tomodoro to keep the timer running, then reopen the window from the Dock or taskbar.
 

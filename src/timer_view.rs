@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    path::{Path, PathBuf},
     time::{Instant, SystemTime},
 };
 
@@ -7,6 +8,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, IndexPath, Sizable as _, WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
+    menu::{DropdownMenu as _, PopupMenuItem},
     progress::{Progress, ProgressCircle},
     scroll::ScrollableElement as _,
     select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
@@ -16,7 +18,7 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::{
-    App, AppContext as _, Context, ElementId, Entity, FocusHandle, FontWeight,
+    Anchor, App, AppContext as _, Context, ElementId, Entity, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Render, SharedString,
     Styled as _, Subscription, Window, actions, div, prelude::FluentBuilder as _, relative, rems,
 };
@@ -24,7 +26,7 @@ use gpui_kit::{
 use crate::{
     palette, preferences_dialog, task_dialog,
     timer::{Phase, Playback, Timer},
-    timer_session::{NoisePlayback, TimerCommand, TimerSession},
+    timer_session::{SoundPlayback, TimerCommand, TimerSession},
     workspace::{Preferences, Workspace},
 };
 
@@ -502,23 +504,40 @@ impl TimerView {
                                     .text_color(theme.muted_foreground)
                                     .child(task_description),
                             )
-                            .child(self.render_noise(cx)),
+                            .child(self.render_focus_audio(cx)),
                     ),
             )
     }
 
-    fn render_noise(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn render_focus_audio(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let session = self.session.read(cx);
         let audio = session.workspace().audio();
-        let status = match session.noise() {
-            NoisePlayback::Starting { .. } => "Opening audio output…",
-            NoisePlayback::Playing(_) => "Playing pink noise.",
-            NoisePlayback::Unavailable => {
-                "Audio unavailable. Check your output device and resume to retry."
+        let track = audio.selected_track().map(track_name);
+        let failure = session.sound_notice().or(match session.sound() {
+            SoundPlayback::Unavailable(message) => Some(*message),
+            _ => None,
+        });
+        let status: SharedString = if let Some(message) = failure {
+            message.into()
+        } else if session.is_selecting_track() {
+            "Selecting audio file…".into()
+        } else if audio.is_enabled() && audio.volume() == 0 {
+            "Muted.".into()
+        } else {
+            match (session.sound(), track.as_deref()) {
+                (SoundPlayback::Starting { .. }, _) => "Opening audio output…".into(),
+                (SoundPlayback::Noise(_), _) => "Playing pink noise.".into(),
+                (SoundPlayback::Track(_), Some(name)) => {
+                    if matches!(session.timer().playback(), Playback::Paused { .. }) {
+                        format!("Paused: {name}").into()
+                    } else {
+                        format!("Playing on repeat: {name}").into()
+                    }
+                }
+                (_, Some(name)) => format!("Loops during focus: {name}").into(),
+                _ => "Soft pink noise while the focus timer runs.".into(),
             }
-            NoisePlayback::Silent if audio.is_enabled() && audio.volume() == 0 => "Muted.",
-            NoisePlayback::Silent => "Soft pink noise while the focus timer runs.",
         };
         v_flex()
             .mt_2()
@@ -528,17 +547,18 @@ impl TimerView {
             .border_color(theme.border)
             .child(
                 h_flex()
-                    .gap_4()
+                    .gap_3()
                     .child(
-                        Switch::new("focus-noise")
-                            .label("Focus noise")
+                        Switch::new("focus-audio")
+                            .label("Focus audio")
                             .checked(audio.is_enabled())
                             .on_change(cx.listener(|this, enabled, _, cx| {
                                 this.session.update(cx, |session, cx| {
-                                    session.set_noise_enabled(*enabled, cx)
+                                    session.set_sound_enabled(*enabled, cx)
                                 });
                             })),
                     )
+                    .child(self.render_sound_menu(cx))
                     .child(
                         h_flex()
                             .flex_1()
@@ -550,7 +570,7 @@ impl TimerView {
                             .child(div().flex_none().child("Volume"))
                             .child(
                                 Slider::new(&self.volume_slider)
-                                    .accessibility_label("Focus noise volume")
+                                    .accessibility_label("Focus audio volume")
                                     .w(rems(7.5))
                                     .min_w_0()
                                     .disabled(!audio.is_enabled()),
@@ -566,10 +586,75 @@ impl TimerView {
             )
             .child(
                 div()
+                    .min_w_0()
                     .text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(if failure.is_some() {
+                        theme.danger
+                    } else {
+                        theme.muted_foreground
+                    })
+                    .when(failure.is_none(), |label| label.truncate())
                     .child(status),
             )
+    }
+
+    fn render_sound_menu(&self, cx: &Context<Self>) -> impl IntoElement {
+        let current = self.session.read(cx);
+        let active = current.workspace().audio().selected_track().map(track_name);
+        let session = self.session.downgrade();
+        Button::new("focus-sound-menu")
+            .label("Sound")
+            .small()
+            .outline()
+            .dropdown_caret(true)
+            .tooltip(active.unwrap_or_else(|| "Focus noise".into()))
+            .disabled(current.is_selecting_track())
+            .dropdown_menu_with_anchor(Anchor::TopLeft, move |menu, window, cx| {
+                let Ok(current) = session.read_with(cx, |session, _| {
+                    let audio = session.workspace().audio();
+                    (
+                        audio.selected_track().map(PathBuf::from),
+                        audio.recent_tracks().map(PathBuf::from).collect::<Vec<_>>(),
+                    )
+                }) else {
+                    return menu;
+                };
+                let (selected, recent) = current;
+                let mut menu = menu.max_w(rems(24.).to_pixels(window.rem_size())).item(
+                    PopupMenuItem::new("Focus noise")
+                        .checked(selected.is_none())
+                        .on_click({
+                            let session = session.clone();
+                            move |_, _, cx| {
+                                let _ = session.update(cx, TimerSession::select_focus_noise);
+                            }
+                        }),
+                );
+                if !recent.is_empty() {
+                    menu = menu.separator().label("Recent files");
+                    for path in recent {
+                        menu = menu.item(
+                            PopupMenuItem::new(track_name(&path))
+                                .checked(selected.as_ref() == Some(&path))
+                                .on_click({
+                                    let session = session.clone();
+                                    move |_, _, cx| {
+                                        let _ = session.update(cx, |session, cx| {
+                                            session.select_recent_track(path.clone(), cx);
+                                        });
+                                    }
+                                }),
+                        );
+                    }
+                }
+                menu.separator()
+                    .item(PopupMenuItem::new("Choose audio file…").on_click({
+                        let session = session.clone();
+                        move |_, _, cx| {
+                            let _ = session.update(cx, TimerSession::choose_track);
+                        }
+                    }))
+            })
     }
 
     fn render_statistics(&self, cx: &Context<Self>) -> impl IntoElement {
@@ -718,6 +803,14 @@ impl Render for TimerView {
             .child(main)
             .child(self.render_status(cx))
     }
+}
+
+fn track_name(path: &Path) -> SharedString {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .as_ref()
+        .into()
 }
 
 fn statistic(label: &'static str, value: String, cx: &App) -> gpui_kit::Div {

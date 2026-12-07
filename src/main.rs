@@ -4,6 +4,7 @@
 mod audio_output;
 mod completion_notice;
 mod focus_noise;
+mod looping_track;
 mod palette;
 mod preferences_dialog;
 mod task_dialog;
