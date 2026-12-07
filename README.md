@@ -1,0 +1,25 @@
+# Tomodoro
+
+A simple Pomodoro timer for Linux, macOS, and Windows. Pick a task, focus for 25 minutes, and take a break when the chime sounds. Your tasks, settings, and history stay on your device.
+
+![Tomodoro counting down a focus session for “Draft outline”](assets/screenshots/focus-timer.png)
+
+## Get Tomodoro
+
+On GitHub, open **Actions → Build**, choose a successful run, and download the artifact for your platform. Extract the download, then:
+
+- **Linux:** Extract `tomodoro.tar.gz` and run `tomodoro` (x86-64 or ARM64).
+- **macOS:** Extract `Tomodoro.app.zip` and open `Tomodoro.app` (Apple Silicon or Intel).
+- **Windows:** Open `tomodoro.exe` (x86-64).
+
+## Get started
+
+1. Pick or add a task if you want to track what you worked on.
+2. Press **Start**. The default cycle is **25 minutes of focus**, **5 minutes for a short break**, and **15 minutes for a long break** after every fourth focus session.
+3. Check **Statistics** to see completed focus sessions and time spent on each task.
+
+Use **Settings…** to change timer lengths, auto-start, the theme, or the chime. Turn on **White noise** from the timer screen if you want background sound during focus.
+
+Minimizing Tomodoro keeps the timer running. On Linux, click the tray icon to hide or reopen the window. Closing the window quits the app.
+
+For source builds and platform details, see [README-dev.md](README-dev.md). Inspired by the [original Tomodoro web app](https://github.com/lazy-guy/tomodoro).
